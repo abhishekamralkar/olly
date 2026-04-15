@@ -15,6 +15,7 @@ $ olly serve --port 9000
 
 - [Install](#install)
 - [Configuration](#configuration)
+- [Troubleshooting](#troubleshooting)
 - [Commands](#commands)
   - [chat](#chat)
   - [prompt](#prompt)
@@ -38,7 +39,7 @@ $ olly serve --port 9000
 # 1. Make sure Ollama is running
 ollama serve
 
-# 2. Install olly and its dependencies
+# 2. Install olly and its dependencies (editable install for development)
 pip install -e .
 
 # 3. Pull a model
@@ -49,6 +50,14 @@ olly chat
 ```
 
 **Requirements:** Python 3.10+, Ollama running locally (or set `OLLAMA_HOST`).
+
+### Alternative install (pipx)
+
+If you prefer isolated CLI installs:
+
+```bash
+pipx install -e .
+```
 
 ---
 
@@ -68,6 +77,20 @@ All configuration is via environment variables:
 | `~/.olly_sessions/` | Saved chat sessions (JSON) |
 | `~/.olly_templates.yaml` | Reusable system prompt templates |
 | `~/.olly_rag/` | RAG index files (JSON) |
+
+---
+
+## Troubleshooting
+
+**Cannot connect to Ollama**
+
+- **Symptom**: `Cannot connect to Ollama. Is it running? Try: ollama serve`
+- **Fix**: start Ollama (`ollama serve`) or point `OLLAMA_HOST` at the right server (example: `export OLLAMA_HOST=http://localhost:11434`).
+
+**Why did my output “stop streaming”?**
+
+- By default, `olly chat` and `olly prompt` render the final answer (Markdown / JSON pretty print) rather than printing raw tokens as they arrive.
+- Use `--no-markdown` for **raw streaming text** output.
 
 ---
 

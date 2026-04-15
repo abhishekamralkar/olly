@@ -84,8 +84,18 @@ def get_models() -> list[str]:
         return []
 
 
-def stream_chat(messages: list, model: str, system: str | None = None) -> str:
-    """Stream a chat response and return the full text."""
+def stream_chat(
+    messages: list,
+    model: str,
+    system: str | None = None,
+    *,
+    print_tokens: bool = True,
+) -> str:
+    """Stream a chat response and return the full text.
+
+    If `print_tokens` is False, tokens are collected silently so the caller can
+    render the final response once (e.g. as Markdown) without duplicate output.
+    """
     if system:
         messages = [{"role": "system", "content": system}] + messages
 
@@ -102,9 +112,11 @@ def stream_chat(messages: list, model: str, system: str | None = None) -> str:
             break
         token = chunk["message"]["content"]
         full.append(token)
-        print(token, end="", flush=True)
+        if print_tokens:
+            print(token, end="", flush=True)
 
-    print()  # newline after stream
+    if print_tokens:
+        print()  # newline after stream
     return "".join(full)
 
 
@@ -128,19 +140,9 @@ def load_session(name: str) -> tuple[list, str]:
 @click.group()
 @click.version_option("2.0.0", prog_name="olly")
 def cli():
-    """[bold]olly[/bold] — a slick CLI companion for Ollama.\n
-    \b
-    Commands:
-      chat     Interactive multi-turn conversation
-      prompt   One-shot question and answer (--template for YAML prompts)
-      models   List available models
-      pull     Download a model
-      session  Manage saved conversations
-      bench    Benchmark model speed
-      embed    Compute text embeddings
-      rag      Index a directory and answer questions against it
-      watch    Auto-summarise files when they change on disk
-      serve    Expose olly as a FastAPI server for team access
+    """olly — a slick CLI companion for Ollama.
+
+    Run `olly --help` to see commands and options.
     """
     pass
 
@@ -257,12 +259,16 @@ def chat(model, system, load, save, no_markdown):
                 continue
 
         messages.append({"role": "user", "content": user_input})
-        last_reply = stream_chat(messages, model, system if not messages else None)
+        last_reply = stream_chat(
+            messages,
+            model,
+            system=system,
+            print_tokens=no_markdown,
+        )
 
         if not no_markdown:
             try:
-                md = Markdown(last_reply)
-                console.print(md)
+                console.print(Markdown(last_reply))
             except Exception:
                 console.print(last_reply)
         
@@ -401,6 +407,9 @@ def prompt(prompt, model, system, template, json_out, no_markdown):
     if json_out:
         payload["format"] = "json"
 
+    # If we're going to render the final output (Markdown/JSON), don't also
+    # stream raw tokens to stdout or we’ll duplicate the response.
+    print_tokens = bool(no_markdown and not json_out)
     resp = api("/api/chat", payload, stream=True)
     console.print(f"[assistant]◆ {model}[/assistant]  ", end="")
 
@@ -413,9 +422,11 @@ def prompt(prompt, model, system, template, json_out, no_markdown):
             break
         token = chunk["message"]["content"]
         full.append(token)
-        print(token, end="", flush=True)
+        if print_tokens:
+            print(token, end="", flush=True)
 
-    print()
+    if print_tokens:
+        print()
     result = "".join(full)
 
     if json_out:
@@ -430,6 +441,9 @@ def prompt(prompt, model, system, template, json_out, no_markdown):
             console.print(Markdown(result))
         except Exception:
             pass
+    elif not print_tokens:
+        # Raw text output without token streaming.
+        console.print(result)
 
 
 # ── models ────────────────────────────────────────────────────────────────────
